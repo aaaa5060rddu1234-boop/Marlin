@@ -176,7 +176,11 @@
 
       TERN_(SENSORLESS_HOMING, safe_delay(500)); // Short delay needed to settle
 
-      motion.blocking_move_xy(motion.destination);
+      // DEBUGGED: Force the motion system to use a proper XY homing feedrate 
+      // instead of reusing the extremely slow post-homing/probing feedrate.
+      const float safe_fr = _MIN(motion.homing_feedrate(X_AXIS), motion.homing_feedrate(Y_AXIS));
+      motion.blocking_move_xy(motion.destination, safe_fr); 
+      
       motion.homeaxis(Z_AXIS);
     }
     else {
@@ -192,8 +196,8 @@
   motion_state_t begin_slow_homing() {
     motion_state_t motion_state{0};
     motion_state.acceleration.set(planner.settings.max_acceleration_mm_per_s2[X_AXIS],
-                                 planner.settings.max_acceleration_mm_per_s2[Y_AXIS]
-                                 OPTARG(DELTA, planner.settings.max_acceleration_mm_per_s2[Z_AXIS])
+                                  planner.settings.max_acceleration_mm_per_s2[Y_AXIS]
+                                  OPTARG(DELTA, planner.settings.max_acceleration_mm_per_s2[Z_AXIS])
                                );
     planner.settings.max_acceleration_mm_per_s2[X_AXIS] = 100;
     planner.settings.max_acceleration_mm_per_s2[Y_AXIS] = 100;
@@ -222,23 +226,23 @@
  * Home all axes according to settings
  *
  * Parameters:
- *  None  Home all axes
- *        With QUICK_HOME enabled XY will home together, then Z.
+ * None  Home all axes
+ * With QUICK_HOME enabled XY will home together, then Z.
  *
- *  L<bool>   Force leveling state ON (if possible) or OFF after homing (Requires RESTORE_LEVELING_AFTER_G28 or ENABLE_LEVELING_AFTER_G28)
- *  O         Home only if the position is not known and trusted
- *  R<linear> Raise by n mm/inches before homing
- *  H         Hold the current X/Y position when executing a home Z, or if
- *            multiple axes are homed, the position when Z home is executed.
- *            When using a probe for Z Home, positions close to the edge may
- *            fail with position unreachable due to probe/nozzle offset.  This
- *            can be used to avoid a model.
+ * L<bool>   Force leveling state ON (if possible) or OFF after homing (Requires RESTORE_LEVELING_AFTER_G28 or ENABLE_LEVELING_AFTER_G28)
+ * O         Home only if the position is not known and trusted
+ * R<linear> Raise by n mm/inches before homing
+ * H         Hold the current X/Y position when executing a home Z, or if
+ * multiple axes are homed, the position when Z home is executed.
+ * When using a probe for Z Home, positions close to the edge may
+ * fail with position unreachable due to probe/nozzle offset.  This
+ * can be used to avoid a model.
  *
  * Cartesian/SCARA parameters:
  *
- *  X   Home to the X endstop
- *  Y   Home to the Y endstop
- *  Z   Home to the Z endstop
+ * X  Home to the X endstop
+ * Y  Home to the Y endstop
+ * Z  Home to the Z endstop
  */
 void GcodeSuite::G28() {
   DEBUG_SECTION(log_G28, "G28", DEBUGGING(LEVELING));
@@ -427,13 +431,13 @@ void GcodeSuite::G28() {
 
       #if HAS_Y_AXIS
         // Home Y (before X)
-        if (ENABLED(HOME_Y_BEFORE_X) && (doY || TERN0(CODEPENDENT_XY_HOMING, doX)))
+        if (ENABLED(HOME_Y_BEFORE_X) && (doY || TERN0(CODEDEPENDENT_XY_HOMING, doX)))
           motion.homeaxis(Y_AXIS);
       #endif
 
       // Home X
       #if HAS_X_AXIS
-        if (doX || (doY && ENABLED(CODEPENDENT_XY_HOMING) && DISABLED(HOME_Y_BEFORE_X))) {
+        if (doX || (doY && ENABLED(CODEDEPENDENT_XY_HOMING) && DISABLED(HOME_Y_BEFORE_X))) {
           #if ENABLED(DUAL_X_CARRIAGE)
             motion.idex_home_x();
           #else
